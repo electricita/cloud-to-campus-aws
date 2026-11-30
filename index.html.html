@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Syllabus Mapper - Know Your Lab</title>
+  <style>
+    :root { --primary: #1a73e8; --bg: #f8f9fa; --card: #fff; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: #222; }
+    header { background: var(--primary); color: #fff; padding: 1.2rem 2rem; }
+    header h1 { font-size: 1.4rem; }
+    header p { font-size: 0.9rem; opacity: 0.85; margin-top: 0.2rem; }
+    .lang-toggle { float: right; background: rgba(255,255,255,0.2); border: none; color: #fff; padding: 0.3rem 0.8rem; border-radius: 4px; cursor: pointer; font-size: 0.85rem; }
+    main { max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    select { width: 100%; padding: 0.8rem; font-size: 1rem; border: 1px solid #ccc; border-radius: 6px; margin-bottom: 1.5rem; }
+    .score-banner { background: #e8f5e9; border-left: 4px solid #43a047; padding: 1rem 1.2rem; border-radius: 6px; margin-bottom: 1.5rem; font-size: 1rem; }
+    .score-banner strong { font-size: 1.6rem; color: #2e7d32; }
+    .levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .level-card { background: var(--card); border-radius: 8px; padding: 1rem; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+    .level-card h3 { font-size: 0.95rem; color: var(--primary); margin-bottom: 0.5rem; }
+    .level-card ul { padding-left: 1.2rem; font-size: 0.88rem; }
+    .level-card li { margin-bottom: 0.3rem; }
+    .section-title { font-size: 1rem; font-weight: 600; margin: 1.2rem 0 0.6rem; }
+    .equipment-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.8rem; margin-bottom: 1.5rem; }
+    .eq-card { background: var(--card); border-radius: 8px; padding: 0.8rem; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border-top: 3px solid #43a047; }
+    .eq-card.unavailable { border-top-color: #e53935; opacity: 0.7; }
+    .eq-card .eq-name { font-size: 0.88rem; font-weight: 600; }
+    .eq-card .eq-lab { font-size: 0.78rem; color: #666; margin-top: 0.2rem; }
+    .eq-card .eq-skills { font-size: 0.75rem; color: #1a73e8; margin-top: 0.4rem; }
+    .eq-card .eq-status { font-size: 0.72rem; margin-top: 0.3rem; }
+    .tools-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    .tools-table th { text-align: left; padding: 0.5rem; background: #f1f3f4; }
+    .tools-table td { padding: 0.5rem; border-bottom: 1px solid #eee; }
+    .persona { background: #fff3e0; border-left: 4px solid #fb8c00; padding: 1rem 1.2rem; border-radius: 6px; margin-bottom: 1.5rem; font-size: 0.9rem; font-style: italic; }
+    #loading { text-align: center; padding: 2rem; color: #666; display: none; }
+    .hindi { display: none; }
+  </style>
+</head>
+<body>
+<header>
+  <button class="lang-toggle" onclick="toggleLang()">हिंदी / English</button>
+  <h1 class="en">Syllabus Mapper - Know Your Lab</h1>
+  <h1 class="hindi">सिलेबस मैपर - अपनी लैब जानें</h1>
+  <p class="en">Connecting what you study to equipment already in your college</p>
+  <p class="hindi">आपके पाठ्यक्रम को आपके कॉलेज की लैब से जोड़ना</p>
+</header>
+<main>
+  <div class="persona" id="persona">
+    <strong>Meet Priya, 2nd year ECE, Tier-3 college, Nagpur.</strong>
+    She's been studying Digital Electronics for a semester. She had no idea the FPGA board in Lab 3 could let her practise every concept from Unit 4 - until today.
+  </div>
+  <label class="en" for="subjectSelect"><strong>Select your subject:</strong></label>
+  <label class="hindi" for="subjectSelect" style="display:none"><strong>अपना विषय चुनें:</strong></label>
+  <select id="subjectSelect" onchange="loadPlan()">
+    <option value="">-- Choose a subject --</option>
+  </select>
+  <div id="loading">Loading your plan...</div>
+  <div id="results"></div>
+</main>
+<script>
+  let isHindi = false;
+
+  function toggleLang() {
+    isHindi = !isHindi;
+    document.querySelectorAll('.en').forEach(el => el.style.display = isHindi ? 'none' : '');
+    document.querySelectorAll('.hindi').forEach(el => el.style.display = isHindi ? '' : 'none');
+  }
+
+  async function loadSubjects() {
+    try {
+      const res = await fetch('https://3d0dn17uwk.execute-api.ap-southeast-2.amazonaws.com/subjects');
+      const subjects = await res.json();
+      const sel = document.getElementById('subjectSelect');
+      subjects.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.subjectId;
+        opt.textContent = s.name;
+        sel.appendChild(opt);
+      });
+    } catch(e) {
+      console.error('Failed to load subjects:', e);
+    }
+  }
+
+  async function loadPlan() {
+    const subjectId = document.getElementById('subjectSelect').value;
+    if (!subjectId) return;
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('results').innerHTML = '';
+    try {
+      const res = await fetch(`https://3d0dn17uwk.execute-api.ap-southeast-2.amazonaws.com/plan?subjectId=${subjectId}`);
+      const data = await res.json();
+      document.getElementById('loading').style.display = 'none';
+
+      const levelLabels = { survive: '🎯 Survive (Pass the exam)', industry: '🚀 Industry-Ready', deep: '🔬 Go Deep (Research / Placement)' };
+      const levelColors = { survive: '#1565c0', industry: '#2e7d32', deep: '#6a1b9a' };
+
+      let html = `
+        <div class="score-banner">
+          <strong>${data.coverageScore}/10</strong> Campus Coverage Score<br/>
+          <span style="font-size:0.9rem">${data.coverageLabel}</span>
+        </div>
+        <div class="levels">`;
+
+      for (const [key, label] of Object.entries(levelLabels)) {
+        html += `<div class="level-card" style="border-top:3px solid ${levelColors[key]}">
+          <h3>${label}</h3><ul>`;
+        (data.levels[key] || []).forEach(skill => { html += `<li>${skill}</li>`; });
+        html += `</ul></div>`;
+      }
+      html += `</div>`;
+
+      html += `<div class="section-title">🔬 Equipment in your college that maps to this subject</div>
+        <div class="equipment-grid">`;
+      data.equipment.forEach(eq => {
+        html += `<div class="eq-card ${eq.available ? '' : 'unavailable'}">
+          <div class="eq-name">${eq.name}</div>
+          <div class="eq-lab">📍 ${eq.labId}</div>
+          <div class="eq-skills">Skills: ${eq.coversSkills.join(', ')}</div>
+          <div class="eq-status">${eq.available ? '✅ Available' : '⚠️ Currently unavailable'}</div>
+        </div>`;
+      });
+      html += `</div>`;
+
+      html += `<div class="section-title">💻 Free tools to practise at home</div>
+        <table class="tools-table"><tr><th>Skill</th><th>Free Tool</th></tr>`;
+      Object.entries(data.freeTools).forEach(([skill, tool]) => {
+        html += `<tr><td>${skill}</td><td>${tool}</td></tr>`;
+      });
+      html += `</table>`;
+
+      document.getElementById('results').innerHTML = html;
+    } catch(e) {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('results').innerHTML = '<p style="color:red">Failed to load plan. Please try again.</p>';
+      console.error('Failed to load plan:', e);
+    }
+  }
+
+  loadSubjects();
+</script>
+</body>
+</html>
